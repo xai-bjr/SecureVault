@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}{{ "KEY GENERATION" if first_run else "AUTHENTICATION" }} · SECURE VAULT{% endblock %}
+{% block chrome %}{% endblock %}
+
+{% block content %}
+{# Real KDF cost travels to the browser here. The crack-time readout is
+   computed from these numbers, so raising ARGON2_MEMORY_COST in .env moves
+   the estimate on screen — because it genuinely moved the attacker's cost. #}
+<div id="auth-config"
+     data-first-run="{{ 1 if first_run else 0 }}"
+     data-min-length="{{ min_length }}"
+     data-min-bits="{{ min_bits }}"
+     data-waiver-length="{{ waiver_length }}"
+     data-time-cost="{{ kdf.time_cost }}"
+     data-memory-kib="{{ kdf.memory_kib }}"
+     data-parallelism="{{ kdf.parallelism }}"
+     data-lockout-seconds="{{ lockout_seconds or 0 }}"
+     data-lockout-attempts="{{ lockout_attempts }}"
+     hidden></div>
+
+<div class="min-h-[74vh] flex items-center justify-center py-6">
+  <div class="w-full max-w-xl">
+
+    <!-- ── Terminal identification ─────────────────────────────────────── -->
+    <div class="flex items-center justify-center gap-3 mb-4">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 5a6 6 0 0 0-6 6v3H8v14h16V14h-2v-3a6 6 0 0 0-6-6zm0 3a3 3 0 0 1 3 3v3h-6v-3a3 3 0 0 1 3-3z"
+              fill="{{ '#46e07a' if first_run else '#ffb000' }}"/>
+      </svg>
+      <div>
+        <div style="font-size:15px; letter-spacing:.26em;">
+          {{ "KEY GENERATION" if first_run else "AUTHENTICATION REQUIRED" }}
+        </div>
+        <div class="hud-label">TERMINAL 01 · LOCAL NODE</div>
+      </div>
+    </div>
+
+    <!-- ── Cipher channel readout: real values from config ─────────────── -->
+    <div class="hud-panel mb-3">
+      <div class="hud-head">
+        <span class="hud-label">Cipher channel</span>
+        <span class="flex items-center gap-2 hud-label" style="color: var(--green);">
+          <span class="pip live"></span>Standby
+        </span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-px" style="background: var(--line);">
+        <div class="p-2.5" style="background: var(--panel);">
+          <div class="hud-label">AEAD</div>
+          <div class="tabnum" style="color: var(--green);">AES-256-GCM</div>
+        </div>
+        <div class="p-2.5" style="background: var(--panel);">
+          <div class="hud-label">KDF</div>
+          <div class="tabnum">{{ kdf.alg }}</div>
+        </div>
+        <div class="p-2.5" style="background: var(--panel);">
+          <div class="hud-label">Memory cost</div>
+          <div class="tabnum">{{ (kdf.memory_kib // 1024) }} MiB</div>
+        </div>
+        <div class="p-2.5" style="background: var(--panel);">
+          <div class="hud-label">Passes · lanes</div>
+          <div class="tabnum">t={{ kdf.time_cost }} · p={{ kdf.parallelism }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Credential entry ────────────────────────────────────────────── -->
+    <form class="hud-panel" method="post" action="{{ url_for('main.unlock') }}" autocomplete="off" id="auth-form">
+      <div class="hud-head">
+        <span class="hud-label">{{ "Establish master key" if first_run else "Present master key" }}</span>
+        <span class="hud-label">{{ lockout_attempts }} attempts · lockout on failure</span>
+      </div>
+
+      <div class="p-5">
+        {# Flask-WTF validates this on every POST. Without it, any page you
+           visit could submit this form using your browser's cookie. #}
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% if error %}
+        <div class="mb-4 px-3 py-2.5" role="alert"
+             style="border:1px solid rgba(255,59,47,.4); background:rgba(255,59,47,.08); color:#ff8a80; font-size:12px;">
+          <span class="hud-label" style="color:var(--red);">Fault</span>
+          <div class="mt-1">{{ error }}</div>
+        </div>
+        {% endif %}
+
+        <label class="hud-label block mb-1.5" for="password">Master password</label>
+        <div class="relative">
+          <input class="field" id="password" name="password" type="password" required
+                 autocomplete="{{ 'new-password' if first_run else 'current-password' }}"
+                 spellcheck="false" {% if lockout_seconds %}disabled{% else %}autofocus{% endif %}>
+          <button type="button" id="reveal" class="absolute right-0 top-0 h-full px-3 hud-label"
+                  style="background:none; border:0; cursor:pointer;" aria-pressed="false">Show</button>
+        </div>
+
+        {% if first_run %}
+        <!-- ── Entropy analysis ──────────────────────────────────────────
+             Everything in this block is a teaching aid. The gate that
+             actually decides is re-run server-side in auth.py, because a
+             disabled button stops nobody holding curl. -->
+        <div class="mt-4" id="analysis" hidden>
+          <div class="segments mb-2" id="entropy-segments" role="img"
+               aria-label="Estimated password strength"></div>
+
+          <div class="grid grid-cols-2 gap-px mb-3" style="background: var(--line);">
+            <div class="p-2.5" style="background: var(--panel-2);">
+              <div class="hud-label">Estimated entropy</div>
+              <div class="readout" id="bits-readout">0.0 <span style="font-size:12px;">bits</span></div>
+              <div class="hud-label mt-0.5" id="model-note">awaiting input</div>
+            </div>
+            <div class="p-2.5" style="background: var(--panel-2);">
+              <div class="hud-label">Time to crack · state-scale cluster</div>
+              <div class="readout" id="crack-readout">—</div>
+              <div class="hud-label mt-0.5" id="cluster-note"></div>
+            </div>
+          </div>
+
+          <div class="px-2.5 py-2 mb-3" style="background:#0a0a09; border:1px solid var(--line);">
+            <div class="hud-label mb-1">Same password without the KDF</div>
+            <div class="tabnum" id="naked-readout" style="color: var(--red); font-size: 12.5px;">—</div>
+            <div class="hud-label mt-1" style="text-transform:none; letter-spacing:.04em; line-height:1.5;">
+              That difference is what Argon2id buys. The password did not change;
+              the cost of guessing it did.
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-x-6 gap-y-1.5" id="checklist"></div>
+        </div>
+
+        <label class="hud-label block mb-1.5 mt-4" for="confirm">Confirm master password</label>
+        <input class="field" id="confirm" name="confirm" type="password" required
+               autocomplete="new-password" spellcheck="false" {% if lockout_seconds %}disabled{% endif %}>
+        <div class="check mt-2" id="match-check" hidden>
+          <span class="mark">×</span><span>Entries match</span>
+        </div>
+
+        <p class="prose mt-4" style="font-size:11.5px;">
+          The password is never stored — not hashed, not in .env. Your files are
+          encrypted with a key derived from it, so if you lose it, nothing in
+          this vault can be recovered by anyone, including you.
+        </p>
+        {% endif %}
+
+        <button class="btn btn-primary w-full mt-5" type="submit" id="submit-btn"
+                {% if first_run or lockout_seconds %}disabled{% endif %}>
+          <span id="submit-label">{{ "Threshold not met" if first_run else "Authenticate" }}</span>
+        </button>
+      </div>
+    </form>
+
+    <div class="flex items-center justify-between mt-3 hud-label">
+      <span>Zero-knowledge at rest · key held in volatile memory only</span>
+      <span class="flex items-center gap-2"><span class="pip amber"></span>Awaiting key</span>
+    </div>
+  </div>
+</div>
+
+<!-- ── Lockdown overlay ──────────────────────────────────────────────────
+     Shown when the server reports an active ban. The countdown is display
+     only: the ban lives in the server's lockout table, and reloading the page
+     or clearing storage does nothing to it. -->
+<div class="lockdown" id="lockdown" {% if not lockout_seconds %}hidden{% endif %}
+     role="alertdialog" aria-modal="true"
+     aria-labelledby="lockdown-title">
+  <div class="lockdown-frame">
+    <div class="lockdown-bars mb-5"></div>
+    <div class="hud-label" style="color: var(--red);">Security protocol triggered</div>
+    <h2 id="lockdown-title" class="mt-2" style="font-size:20px; letter-spacing:.14em; color:#ff8a80;">
+      IP QUARANTINED
+    </h2>
+    <p class="prose mx-auto mt-3" style="font-size:12px;">
+      Authentication attempts from this address exceeded the configured
+      threshold. Further attempts are refused until the cooldown expires —
+      including attempts with the correct password.
+    </p>
+    <div class="readout red mt-5 tabnum" id="lockdown-timer" style="font-size:34px;">
+      {{ "%02d:%02d"|format(lockout_seconds // 60, lockout_seconds % 60) if lockout_seconds else "--:--" }}
+    </div>
+    <div class="hud-label mt-1">Cooldown remaining</div>
+    <div class="lockdown-bars mt-6"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='main.js') }}" defer></script>
+{% endblock %}

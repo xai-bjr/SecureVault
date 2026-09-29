@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}FAULT {{ code }} · SECURE VAULT{% endblock %}
+
+{% block content %}
+<div class="min-h-[58vh] flex items-center justify-center">
+  <div class="hud-panel alert max-w-md w-full">
+    <div class="hud-head"><span class="hud-label" style="color: var(--red);">Fault</span>
+      <span class="hud-label tabnum">{{ code }}</span></div>
+    <div class="p-6 text-center">
+      <div class="readout red tabnum" style="font-size:40px;">{{ code }}</div>
+      <p class="prose mx-auto mt-3" style="font-size:12.5px;">{{ message }}</p>
+      <a class="btn mt-6" href="{{ url_for('main.index') }}">Return to terminal</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

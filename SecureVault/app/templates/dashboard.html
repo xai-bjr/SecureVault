@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}OPERATIONS · SECURE VAULT{% endblock %}
+
+{% block chrome_extra %}
+<div class="ml-auto flex items-center gap-4">
+  <span class="hud-label hide-sm flex items-center gap-2">
+    <span class="pip live"></span><span id="link-state">Channel active</span>
+  </span>
+  <span class="hud-label hide-sm">Auto-lock <span class="tabnum" id="idle-countdown">--:--</span></span>
+  <form method="post" action="{{ url_for('main.lock') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn" type="submit">Lock vault</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="vault-config"
+     data-part-bytes="{{ part_bytes }}"
+     data-max-file-bytes="{{ max_file_bytes }}"
+     data-idle-timeout="{{ idle_timeout }}"
+     hidden></div>
+
+<!-- ══ TELEMETRY ══════════════════════════════════════════════════════════
+     Every value in this row is measured from the running process via
+     /api/telemetry. Nothing here is simulated — see the note in routes.py
+     for why that rule matters on a security panel. -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="System telemetry">
+
+  <div class="hud-panel">
+    <div class="hud-head"><span class="hud-label">Uptime</span><span class="pip live"></span></div>
+    <div class="p-3">
+      <div class="readout amber tabnum" id="tm-uptime">--:--:--</div>
+      <div class="hud-label mt-1" id="tm-sessions">— sessions</div>
+    </div>
+  </div>
+
+  <div class="hud-panel">
+    <div class="hud-head"><span class="hud-label">Crypto channel</span><span class="pip"></span></div>
+    <div class="p-3">
+      <div class="readout green" style="font-size:15px;" id="tm-aead">AES-256-GCM</div>
+      <div class="hud-label mt-1" id="tm-kdf">—</div>
+      <div class="hud-label mt-0.5" id="tm-suite" style="text-transform:none; letter-spacing:.04em;"></div>
+    </div>
+  </div>
+
+  <div class="hud-panel">
+    <div class="hud-head"><span class="hud-label">Vault load</span><span class="hud-label" id="tm-inflight"></span></div>
+    <div class="p-3">
+      <div class="readout tabnum" id="tm-files">0</div>
+      <div class="hud-label mt-1" id="tm-bytes">— sealed</div>
+      <div class="hud-label mt-0.5" id="tm-overhead">— tag + header overhead</div>
+    </div>
+  </div>
+
+  <div class="hud-panel" id="defence-panel">
+    <div class="hud-head"><span class="hud-label">Perimeter</span><span class="pip" id="tm-defence-pip"></span></div>
+    <div class="p-3">
+      <div class="readout tabnum" id="tm-quarantined">0</div>
+      <div class="hud-label mt-1">Addresses quarantined</div>
+      <div class="hud-label mt-0.5" id="tm-tracked">— tracked</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ THROUGHPUT + EVENT FEED ═══════════════════════════════════════════ -->
+<section class="grid lg:grid-cols-3 gap-3 mt-3">
+
+  <div class="hud-panel lg:col-span-1">
+    <div class="hud-head">
+      <span class="hud-label">Node traffic · 60s</span>
+      <span class="hud-label tabnum" id="tm-rate">0 req/s</span>
+    </div>
+    <div class="p-3">
+      <div class="spark" id="tm-spark" role="img" aria-label="Requests per second over the last minute"></div>
+      <div class="hud-label mt-2" style="text-transform:none; letter-spacing:.04em;">
+        Actual HTTP requests served by this process, bucketed per second.
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-panel lg:col-span-2">
+    <div class="hud-head">
+      <span class="hud-label">Audit stream · security.log</span>
+      <span class="hud-label flex items-center gap-2"><span class="pip live"></span>Live</span>
+    </div>
+    <div class="feed" id="tm-feed">
+      <div class="feed-row"><span class="t">--:--:--</span><span class="m">Connecting to audit stream…</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ INGEST ════════════════════════════════════════════════════════════ -->
+<section class="hud-panel mt-3">
+  <div class="hud-head">
+    <span class="hud-label">Ingest · encrypt on arrival</span>
+    <span class="hud-label" id="ingest-hint">Streamed · never written in the clear</span>
+  </div>
+  <div id="dropzone" class="dropzone px-6 py-10 text-center m-3" tabindex="0"
+       aria-label="Drop files to encrypt and store">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffb000" stroke-width="1.4"
+         class="mx-auto mb-3" aria-hidden="true">
+      <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke-linecap="round"/>
+    </svg>
+    <div style="letter-spacing:.16em; font-size:13px;">DROP FILES TO ENCRYPT</div>
+    <p class="prose mx-auto mt-2" style="font-size:11.5px;">
+      Each file is sealed with its own key in 64 KiB chunks before any byte
+      reaches the disk.
+    </p>
+    <button class="btn mt-4" type="button" id="browse">Select files</button>
+    <input type="file" id="file-input" multiple hidden>
+  </div>
+</section>
+
+<section id="queue" class="mt-3 space-y-2" hidden aria-label="Encryption queue"></section>
+
+<!-- ══ STORED CONTAINERS ═════════════════════════════════════════════════ -->
+<section class="hud-panel mt-3">
+  <div class="hud-head">
+    <span class="hud-label">Sealed containers</span>
+    <span class="hud-label tabnum" id="file-summary"></span>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="vault-table">
+      <thead>
+        <tr>
+          <th scope="col">Designation</th>
+          <th scope="col" class="hide-sm">Size</th>
+          <th scope="col" class="hide-sm">Sealed</th>
+          <th scope="col" class="text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="file-rows"></tbody>
+    </table>
+  </div>
+
+  <div id="empty-state" class="px-6 py-12 text-center" hidden>
+    <div class="hud-label">Vault empty</div>
+    <p class="prose mx-auto mt-2" style="font-size:12px;">
+      Drop a file above and it appears here, encrypted.
+    </p>
+  </div>
+
+  <div id="loading-state" class="px-6 py-12 text-center hud-label">
+    Decrypting container headers…
+  </div>
+</section>
+
+<!-- ══ SHRED CONFIRMATION ════════════════════════════════════════════════ -->
+<dialog id="confirm-delete" class="hud-panel alert p-0" style="color: var(--ink); background: var(--panel);">
+  <div class="p-6 max-w-sm">
+    <div class="hud-label" style="color: var(--red);">Destructive action</div>
+    <h3 class="mt-2" style="font-size:16px; letter-spacing:.1em;">CONFIRM SECURE SHRED</h3>
+    <p class="prose mt-3" style="font-size:12px;">
+      <span id="delete-name" style="color: var(--ink);"></span> will be overwritten
+      with random data, renamed and unlinked. No undo, no recycle bin.
+    </p>
+    <div class="mt-6 flex justify-end gap-2">
+      <button class="btn" type="button" id="cancel-delete">Abort</button>
+      <button class="btn btn-danger" type="button" id="confirm-delete-btn">Shred</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='main.js') }}" defer></script>
+{% endblock %}

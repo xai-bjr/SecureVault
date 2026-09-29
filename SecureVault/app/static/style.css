@@ -1,0 +1,408 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   SECURE VAULT V2 — TACTICAL HUD
+
+   Design notes
+   ────────────
+   The reference is amber-phosphor command-and-control hardware: a near-black
+   field, thin amber rules, corner brackets instead of rounded cards, and
+   monospace everywhere because every number on screen is a readout rather
+   than prose.
+
+   Colour carries meaning and nothing else:
+     amber  — the interface itself: structure, labels, interactive elements
+     green  — a verified good state (encrypted, nominal, threshold met)
+     red    — an active alert (lockout, integrity failure, destructive action)
+   Nothing is amber "for decoration", which is what keeps green and red
+   readable at a glance.
+
+   Tailwind handles layout. This file owns the palette, the HUD components,
+   and a baseline that survives if the Tailwind CDN is unreachable — an
+   air-gapped host is a realistic deployment for this tool.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --bg:        #050505;
+  --bg-lift:   #0a0a09;
+  --panel:     #0d0e0c;
+  --panel-2:   #121310;
+  --line:      #2c2616;
+  --line-hot:  #514012;
+  --amber:     #ffb000;
+  --amber-dim: #9c6f06;
+  --green:     #46e07a;
+  --green-dim: #1f7a41;
+  --red:       #ff3b2f;
+  --ink:       #e8e2d1;
+  --muted:     #8b8271;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono",
+          "Liberation Mono", monospace;
+  color-scheme: dark;
+}
+
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Prose meant to be read rather than scanned gets looser spacing and a
+   quieter colour — monospace paragraphs at full contrast are tiring. */
+.prose { color: var(--muted); line-height: 1.65; max-width: 62ch; }
+
+a { color: var(--amber); text-underline-offset: 3px; }
+
+/* ── Field: a faint grid plus one amber horizon glow ────────────────────────
+   One background treatment, not four. The grid reads as a plotting surface;
+   the glow gives the screen a top edge to sit under. */
+body.hud {
+  padding: 22px 0;
+  background-image:
+    radial-gradient(120% 55% at 50% -12%, rgba(255, 176, 0, 0.09), transparent 60%),
+    linear-gradient(rgba(255, 176, 0, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 176, 0, 0.028) 1px, transparent 1px);
+  background-size: 100% 100%, 46px 46px, 46px 46px;
+  background-attachment: fixed;
+}
+
+/* Scanlines, kept faint so text stays crisp — CRT texture, not a filter. */
+body.hud::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px);
+  opacity: 0.35;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ── Handling markings ──────────────────────────────────────────────────────
+   A self-assigned operational label. It is not a government classification,
+   and this system holds no accreditation to process classified material —
+   see the note in config.py. */
+.classification {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding: 3px 12px;
+  background: #1a1203;
+  border-color: var(--line-hot);
+  border-style: solid;
+  color: var(--amber);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.classification.top    { top: 0;    border-width: 0 0 1px; }
+.classification.bottom { bottom: 0; border-width: 1px 0 0; }
+
+/* ── Panels with corner brackets ───────────────────────────────────────────
+   Brackets instead of a border radius: the frame reads as a reticle and keeps
+   the surface from looking like a generic card. */
+.hud-panel {
+  position: relative;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line);
+}
+.hud-panel::before,
+.hud-panel::after {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--amber);
+  pointer-events: none;
+}
+.hud-panel::before { top: -1px;    left: -1px;  border-width: 1px 0 0 1px; }
+.hud-panel::after  { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+
+.hud-panel.alert { border-color: rgba(255, 59, 47, 0.45); }
+.hud-panel.alert::before, .hud-panel.alert::after { border-color: var(--red); }
+
+.hud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 176, 0, 0.035);
+}
+
+/* Small uppercase amber labels are the vernacular of this kind of panel, so
+   here they carry information rather than decorate a heading. */
+.hud-label {
+  color: var(--amber-dim);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.readout {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.readout.green { color: var(--green); }
+.readout.amber { color: var(--amber); }
+.readout.red   { color: var(--red); }
+
+.tabnum { font-variant-numeric: tabular-nums; }
+
+/* ── Status pips ───────────────────────────────────────────────────────── */
+.pip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--green);
+  box-shadow: 0 0 7px var(--green);
+}
+.pip.amber { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
+.pip.red   { background: var(--red);   box-shadow: 0 0 7px var(--red); }
+.pip.live  { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* ── Controls ──────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #16150f;
+  border: 1px solid var(--line-hot);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+.btn:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); background: #1d1a0e; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #120c00;
+  font-weight: 700;
+}
+.btn-primary:hover:not(:disabled) { background: #ffc23a; border-color: #ffc23a; color: #120c00; }
+.btn-primary:disabled { background: #2a2415; border-color: var(--line-hot); color: var(--muted); }
+
+.btn-danger { color: #ff8a80; border-color: rgba(255, 59, 47, 0.4); }
+.btn-danger:hover:not(:disabled) { background: rgba(255, 59, 47, 0.14); border-color: var(--red); color: var(--red); }
+
+.field {
+  width: 100%;
+  padding: 11px 12px;
+  background: #060605;
+  border: 1px solid var(--line-hot);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+.field::placeholder { color: #55503f; letter-spacing: 0.05em; }
+.field:focus {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px var(--amber), 0 0 18px rgba(255, 176, 0, 0.12);
+}
+.field.ok  { border-color: var(--green-dim); }
+.field.bad { border-color: rgba(255, 59, 47, 0.5); }
+
+/* ── Segmented meters ──────────────────────────────────────────────────────
+   Discrete segments rather than a smooth bar: it reads as an instrument, and
+   a segment count is easier to compare between attempts than a gradient. */
+.segments { display: flex; gap: 2px; height: 14px; }
+.segments .seg { flex: 1; background: #1a1810; transition: background-color 0.12s; }
+.segments .seg.on-red   { background: var(--red); }
+.segments .seg.on-amber { background: var(--amber); }
+.segments .seg.on-green { background: var(--green); box-shadow: 0 0 6px rgba(70, 224, 122, 0.5); }
+
+/* ── Checklist ─────────────────────────────────────────────────────────── */
+.check { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
+.check .mark { width: 12px; text-align: center; color: var(--muted); }
+.check.met { color: var(--green); }
+.check.met .mark { color: var(--green); }
+
+/* ── Progress ──────────────────────────────────────────────────────────── */
+.track { height: 5px; background: #16150f; border: 1px solid var(--line); }
+.bar { height: 100%; width: 0%; background: var(--amber); transition: width 0.18s linear; }
+.bar.done   { background: var(--green); }
+.bar.failed { background: var(--red); }
+
+/* ── Sparkline (real request throughput) ───────────────────────────────── */
+.spark { display: flex; align-items: flex-end; gap: 1px; height: 40px; }
+.spark span {
+  flex: 1;
+  min-height: 1px;
+  background: var(--amber-dim);
+  transition: height 0.3s ease;
+}
+.spark span.hot { background: var(--amber); }
+
+/* ── Ingest zone ───────────────────────────────────────────────────────── */
+.dropzone {
+  position: relative;
+  border: 1px dashed var(--line-hot);
+  background: linear-gradient(180deg, rgba(255, 176, 0, 0.02), transparent);
+  transition: border-color 0.16s, background-color 0.16s;
+  overflow: hidden;
+}
+.dropzone.is-active {
+  border-style: solid;
+  border-color: var(--amber);
+  background: rgba(255, 176, 0, 0.06);
+}
+/* A sweep line, only while a file is held over the target. Motion answers the
+   user's action; nothing here animates on its own except live data. */
+.dropzone.is-active::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--amber), transparent);
+  animation: sweep 1.3s linear infinite;
+}
+@keyframes sweep { from { top: 0; } to { top: 100%; } }
+
+/* ── Event feed ────────────────────────────────────────────────────────── */
+.feed { max-height: 232px; overflow-y: auto; font-size: 11.5px; }
+.feed-row {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 10px;
+  padding: 4px 12px;
+  border-bottom: 1px solid rgba(44, 38, 22, 0.55);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.feed-row:last-child { border-bottom: 0; }
+.feed-row .t { color: var(--amber-dim); }
+.feed-row .m { overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.feed-row.warn .m  { color: var(--amber); }
+.feed-row.error .m { color: var(--red); }
+.feed-row.fresh { animation: slot-in 0.25s ease-out; }
+@keyframes slot-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; } }
+
+.feed::-webkit-scrollbar { width: 8px; }
+.feed::-webkit-scrollbar-track { background: #0a0a09; }
+.feed::-webkit-scrollbar-thumb { background: var(--line-hot); }
+
+/* ── Table ─────────────────────────────────────────────────────────────── */
+.vault-table { width: 100%; border-collapse: collapse; }
+.vault-table th {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--amber-dim);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.vault-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(44, 38, 22, 0.5);
+  font-size: 12.5px;
+}
+.vault-table tbody tr:hover { background: rgba(255, 176, 0, 0.045); }
+
+/* ── Toasts ────────────────────────────────────────────────────────────── */
+#toasts {
+  position: fixed;
+  right: 14px;
+  bottom: 34px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(26rem, calc(100vw - 28px));
+}
+.toast {
+  padding: 9px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-hot);
+  border-left-width: 3px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  animation: toast-in 0.16s ease-out;
+}
+.toast.ok   { border-left-color: var(--green); }
+.toast.err  { border-left-color: var(--red); }
+.toast.info { border-left-color: var(--amber); }
+.toast.leaving { opacity: 0; transition: opacity 0.2s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+
+/* ── Lockdown overlay ──────────────────────────────────────────────────────
+   Flash rate is 1.4 Hz. Anything above 3 Hz risks triggering photosensitive
+   seizures (WCAG 2.3.1), so this is deliberately slow, and it stops entirely
+   under prefers-reduced-motion. */
+.lockdown {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 0, 0, 0.88);
+  backdrop-filter: blur(3px);
+}
+.lockdown-frame {
+  position: relative;
+  max-width: 30rem;
+  margin: 1rem;
+  padding: 28px;
+  background: #120404;
+  border: 1px solid var(--red);
+  text-align: center;
+  animation: alert-breathe 1.4s ease-in-out infinite;
+}
+@keyframes alert-breathe {
+  0%, 100% { box-shadow: 0 0 0 rgba(255, 59, 47, 0); border-color: rgba(255, 59, 47, 0.45); }
+  50%      { box-shadow: 0 0 34px rgba(255, 59, 47, 0.42); border-color: var(--red); }
+}
+.lockdown-bars {
+  height: 8px;
+  background: repeating-linear-gradient(45deg, var(--red) 0 10px, #120404 10px 20px);
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .lockdown-frame { box-shadow: 0 0 30px rgba(255, 59, 47, 0.35); }
+  body.hud::before { display: none; }
+}
+
+@media (max-width: 720px) {
+  .hide-sm { display: none; }
+  .classification { letter-spacing: 0.12em; font-size: 9.5px; }
+  .vault-table td, .vault-table th { padding: 8px 6px; }
+}

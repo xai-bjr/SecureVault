@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "kdf": {
+    "alg": "argon2id",
+    "t": 3,
+    "m": 262144,
+    "p": 4,
+    "salt": "AdEPrEokq8IMQFsi8ZlcHQ=="
+  },
+  "verifier": {
+    "nonce": "WjJ1VTOcmCF5DiKl",
+    "ct": "izEhEwWPMpPs06woLKzZNLg0BO8Bg3obm8Ko2SPm8KBW2YEDWtxETVoGaWbV"
+  }
+}

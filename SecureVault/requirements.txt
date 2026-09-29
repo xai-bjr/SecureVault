@@ -1,0 +1,12 @@
+# ── Secure Vault V2 — runtime dependencies ────────────────────────────────────
+# Pinned to minor versions: reproducible builds are a security control, not a
+# convenience. Re-pin deliberately after reviewing changelogs.
+
+Flask==3.0.3              # WSGI web framework (the application itself)
+Werkzeug==3.0.3           # WSGI toolkit Flask sits on (explicit pin: CVE surface)
+cryptography==42.0.8      # AES-256-GCM (OpenSSL-backed, constant-time, AES-NI)
+argon2-cffi==23.1.0       # Argon2id key derivation (PHC winner, memory-hard)
+Flask-WTF==1.2.1          # CSRF token generation + validation
+flask-talisman==1.1.0     # HTTP security headers (CSP, HSTS, frame-options)
+python-dotenv==1.0.1      # Loads .env so secrets never live in source control
+waitress==3.0.0           # Production-grade pure-Python WSGI server

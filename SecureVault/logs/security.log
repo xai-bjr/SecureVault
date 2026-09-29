@@ -1,0 +1,22 @@
+2026-09-16T12:13:10+0500 INFO     [vault.app] Secure Vault V2 ready — storage=D:\Xai Folder's and BackUP\HomeServer\SecureVault\storage argon2(t=3, m=262144KiB, p=4) chunk=65536B
+2026-09-16T12:15:25+0500 INFO     [vault.security] VAULT_CREATED ip=127.0.0.1 argon2_m=262144
+2026-09-16T12:15:25+0500 INFO     [vault.security] UNLOCK_OK ip=127.0.0.1 
+2026-09-16T12:15:32+0500 INFO     [vault.security] vault session closed (user locked vault)
+2026-09-16T12:15:32+0500 INFO     [vault.security] VAULT_LOCKED ip=127.0.0.1 
+2026-09-16T12:15:39+0500 INFO     [vault.security] UNLOCK_OK ip=127.0.0.1 
+2026-09-16T12:15:46+0500 INFO     [vault.security] UPLOAD_BEGIN ip=127.0.0.1 file_id=0b529268299ddc2bf066ec475f4fe08a size=1309582
+2026-09-16T12:15:46+0500 INFO     [vault.security] UPLOAD_OK ip=127.0.0.1 file_id=0b529268299ddc2bf066ec475f4fe08a size=1309582
+2026-09-16T12:18:26+0500 INFO     [vault.security] UNLOCK_OK ip=192.168.18.124 
+2026-09-16T12:19:13+0500 INFO     [vault.security] UPLOAD_BEGIN ip=192.168.18.124 file_id=7e4f1e2ec8b3b91206952e844a4b43fa size=2044730
+2026-09-16T12:19:15+0500 INFO     [vault.security] UPLOAD_OK ip=192.168.18.124 file_id=7e4f1e2ec8b3b91206952e844a4b43fa size=2044730
+2026-09-16T12:19:15+0500 INFO     [vault.security] UPLOAD_BEGIN ip=192.168.18.124 file_id=ae22fd6f25e8147c416dfa410578b5ac size=1187720
+2026-09-16T12:19:15+0500 INFO     [vault.security] UPLOAD_OK ip=192.168.18.124 file_id=ae22fd6f25e8147c416dfa410578b5ac size=1187720
+2026-09-16T12:19:15+0500 INFO     [vault.security] UPLOAD_BEGIN ip=192.168.18.124 file_id=2ec5eeb0bca954888f573e200613c0f8 size=1166170
+2026-09-16T12:19:16+0500 INFO     [vault.security] UPLOAD_OK ip=192.168.18.124 file_id=2ec5eeb0bca954888f573e200613c0f8 size=1166170
+2026-09-16T12:32:15+0500 INFO     [vault.security] vault session closed (expired)
+2026-09-16T12:45:27+0500 INFO     [vault.security] vault session closed (expired)
+2026-09-16T12:45:38+0500 WARNING  [vault.security] UNLOCK_FAILED ip=127.0.0.1 attempts_left=2
+2026-09-16T12:45:46+0500 INFO     [vault.security] UNLOCK_OK ip=127.0.0.1 
+2026-09-16T12:53:10+0500 WARNING  [vault.app] VAULT_SECRET_KEY is not set — using an ephemeral key. All sessions will be invalidated on restart. Set it in .env for real use.
+2026-09-16T12:53:10+0500 INFO     [vault.app] Secure Vault V2 ready — storage=D:\Xai Folder's and BackUP\HomeServer\SecureVault\storage argon2(t=3, m=262144KiB, p=4) chunk=65536B
+2026-09-16T13:00:10+0500 INFO     [vault.security] UNLOCK_OK ip=127.0.0.1 
