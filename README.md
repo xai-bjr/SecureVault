@@ -57,8 +57,8 @@ python --version
 
 # Clone or copy the project, then move into it
 cd C:\Projects
-git clone https://github.com/yourname/securevault.git
-cd securevault
+git clone https://github.com/xai-bjr/SecureVault.git
+cd SecureVault
 ```
 
 ### 2. Create and activate a virtual environment
@@ -167,8 +167,8 @@ sudo apt install -y python3 python3-venv python3-pip git ufw
 ### 2. Clone the project and create a virtual environment
 
 ```bash
-git clone https://github.com/yourname/securevault.git
-cd securevault
+git clone https://github.com/xai-bjr/SecureVault.git
+cd SecureVault
 
 python3 -m venv venv
 source venv/bin/activate
