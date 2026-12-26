@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# Runtime output and local data
+*.log
+instance/
+storage/
+SecureVault/storage/
+data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Build and distribution output
+build/
+dist/
+*.egg-info/
